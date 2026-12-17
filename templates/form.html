@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<a class="back-link" href="{{ url_for('views.dashboard', slug=profile.slug) }}">{{ icon('left', 16) }} {{ profile.name }}</a>
+<header class="page-head"><div><h1>{{ title }}</h1></div></header>
+<section class="panel form-panel padded">
+{% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+<form method="post" class="stack money-form">
+  {{ token() }}<input type="hidden" name="op_id" value="{{ op_id }}">
+  {% if existing.revision %}<input type="hidden" name="revision" value="{{ existing.revision }}">{% endif %}
+  {% for item in fields %}
+  <label for="field-{{ item.name }}">{{ item.label }}</label>
+  {% if item.kind == 'textarea' %}
+    <textarea id="field-{{ item.name }}" name="{{ item.name }}" rows="4" maxlength="2000">{{ item.value }}</textarea>
+  {% elif item.kind in ['select','linked-wallet'] %}
+    <select id="field-{{ item.name }}" name="{{ item.name }}" {% if item.required %}required{% endif %}{% if item.kind == 'linked-wallet' %} data-account-field="{{ 'lender' if item.name == 'source' else 'borrower' }}"{% endif %}>
+      {% for option in item.options %}<option value="{{ option[0] }}" {% if item.value | string == option[0] | string %}selected{% endif %}{% if item.kind == 'linked-wallet' %} data-owner="{{ option[2] }}"{% endif %}>{{ option[1] }}</option>{% endfor %}
+    </select>
+  {% elif item.kind == 'category' %}
+    <select id="field-{{ item.name }}" name="{{ item.name }}" required>
+      {% for kind, options in item.options.items() %}<optgroup label="{{ kind | title }}" data-kind="{{ kind }}">{% for option in options %}<option {% if item.value == option %}selected{% endif %}>{{ option }}</option>{% endfor %}</optgroup>{% endfor %}
+    </select>
+  {% else %}
+    <input id="field-{{ item.name }}" name="{{ item.name }}" type="{{ 'text' if item.kind == 'decimal' else item.kind }}" value="{{ item.value }}" {% if item.kind == 'decimal' %}inputmode="decimal" maxlength="12"{% elif item.kind == 'date' %}min="{{ first_year }}-01-01" max="{{ last_year }}-12-31"{% else %}maxlength="120"{% endif %} {% if item.required %}required{% endif %}>
+  {% endif %}
+  {% endfor %}
+  <div class="button-row form-actions"><button class="button primary" type="submit">Save</button><a class="button outline" href="{{ url_for('views.dashboard', slug=profile.slug) }}">Cancel</a></div>
+</form>
+{% if form_action == 'entry-edit' %}
+<details class="delete-entry"><summary>Delete transaction</summary><form method="post" action="{{ url_for('views.delete_entry', slug=profile.slug, resource=resource) }}">{{ token() }}<input type="hidden" name="op_id" value="{{ op_id }}"><input type="hidden" name="revision" value="{{ existing.revision }}"><p>Remove this entry and reverse its effect on the wallet?</p><button class="button danger small">Confirm deletion</button></form></details>
+{% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% from "ui.html" import cash_cards, tabs, wallet_card, goal_card with context %}
+{% block title %}{{ profile.name }}{% endblock %}
+{% block content %}
+<header class="page-head">
+  <div><h1>{{ 'Welcome to Joined' if profile.slug == 'joined' else 'Welcome, ' ~ profile.name }}</h1></div>
+  <a class="button primary" href="{{ url_for('views.new', slug=profile.slug, action='income') }}">{{ icon('plus', 18) }} Add money</a>
+</header>
+{{ tabs(profile, tab) }}
+{% if tab in ['overview','wallets','goals'] %}{{ cash_cards(cash) }}{% endif %}
+{% if tab == 'overview' %}
+<div class="money-split"><span>{{ icon('cash', 17) }} Liquid cash <strong>{{ cash.liquid | money }}</strong></span><span>{{ icon('bank', 17) }} Stashed <strong>{{ cash.stashed | money }}</strong></span></div>
+<div class="quick-actions">
+  <a href="{{ url_for('views.new', slug=profile.slug, action='expense') }}">{{ icon('card', 18) }} Record expense</a>
+  <a href="{{ url_for('views.new', slug=profile.slug, action='transfer') }}">{{ icon('transfer', 18) }} Move money</a>
+  {% if config.ACCOUNT_MODE != 'joined' %}<a href="{{ url_for('views.loan_form', slug=profile.slug) }}">{{ icon('transfer', 18) }} Borrow / lend</a>{% endif %}
+  <a href="{{ url_for('views.new', slug=profile.slug, action='goal') }}">{{ icon('target', 18) }} Create target</a>
+</div>
+<div class="section-title"><div><h2>Wallets</h2></div><a class="text-link" href="{{ url_for('views.new', slug=profile.slug, action='wallet') }}">Add wallet {{ icon('plus', 16) }}</a></div>
+<div class="wallet-grid">{% for wallet in wallets %}{{ wallet_card(wallet, profile) }}{% else %}<div class="panel empty"><p>No wallets.</p><a class="button primary" href="{{ url_for('views.new', slug=profile.slug, action='wallet') }}">Add wallet</a></div>{% endfor %}</div>
+<div class="section-title"><div><h2>Targets</h2></div><a class="text-link" href="{{ url_for('views.dashboard', slug=profile.slug, tab='goals') }}">All targets {{ icon('right', 16) }}</a></div>
+<div class="goal-grid">{% for goal in goals[:2] %}{{ goal_card(goal, profile, wallet_map) }}{% else %}<div class="panel empty compact"><p>No targets.</p><a class="button outline" href="{{ url_for('views.new', slug=profile.slug, action='goal') }}">Create a target</a></div>{% endfor %}</div>
+<section class="panel monthly-panel">
+  <div class="section-title"><h2>{{ month_name }}</h2><form method="get" class="inline-form"><input aria-label="Report month" type="month" name="month" value="{{ month }}" required><button class="button small outline">Go</button></form></div>
+  <div class="monthly-grid"><div><span class="muted small">Income</span><strong>{{ summary.income | money }}</strong></div><div><span class="muted small">Spending</span><strong>{{ summary.expense | money }}</strong></div><div><span class="muted small">Expected earnings</span><strong>{{ expected_total | money }}</strong></div></div>
+  {% if budget %}<p class="small muted">Budget {{ budget.amount_minor | money }} · {{ (budget.amount_minor - summary.expense) | money }} remaining</p>{% endif %}
+  <details><summary>Monthly spending budget</summary><form class="inline-form" method="post" action="{{ url_for('views.budget', slug=profile.slug) }}">{{ token() }}<input type="hidden" name="month" value="{{ month }}"><label>Budget in BDT<input name="amount" inputmode="decimal" required value="{{ budget.amount_minor | amount_input if budget else '' }}"></label><button class="button small outline">Save</button>{% if budget %}<button class="button small outline" name="clear" value="1" formnovalidate>Clear</button>{% endif %}</form></details>
+</section>
+{% elif tab == 'wallets' %}
+<div class="section-title"><h2>Liquid & stashed</h2><a class="button primary" href="{{ url_for('views.new', slug=profile.slug, action='wallet') }}">{{ icon('plus', 17) }} Add wallet</a></div>
+<div class="wallet-grid">{% for wallet in wallets %}{{ wallet_card(wallet, profile) }}{% else %}<p class="muted">No wallets.</p>{% endfor %}</div>
+{% elif tab == 'goals' %}
+<div class="section-title"><div><h2>Targets</h2></div><a class="button primary" href="{{ url_for('views.new', slug=profile.slug, action='goal') }}">{{ icon('plus', 17) }} Create target</a></div>
+<div class="goal-grid">{% for goal in goals %}{{ goal_card(goal, profile, wallet_map) }}{% else %}<p class="muted">No targets.</p>{% endfor %}</div>
+{% elif tab == 'activity' %}
+<div class="section-title"><div><h2>Income & expenses</h2><p class="muted">{{ month_name }}</p></div><div class="button-row"><a class="button outline" href="{{ url_for('views.new', slug=profile.slug, action='income') }}">Income</a><a class="button outline" href="{{ url_for('views.new', slug=profile.slug, action='expense') }}">Expense</a></div></div>
+<section class="panel"><div class="table-wrap"><table><thead><tr><th>Transaction</th><th>Wallet</th><th>Date</th><th class="right">Amount</th></tr></thead><tbody>
+{% for entry in entries %}
+<tr><td><strong>{% if not entry.goal_id %}<a class="text-link" href="{{ url_for('views.entry_form', slug=profile.slug, resource=entry._id, action='entry-edit') }}">{{ entry.description }}</a>{% else %}{{ entry.description }}{% endif %}</strong><small>{{ entry.category }}</small>{% if entry.details %}<details><summary>Notes</summary><p class="details-copy">{{ entry.details }}</p></details>{% endif %}</td><td>{{ wallet_map[entry.wallet_id | string].name }}</td><td>{{ entry.date }}</td><td class="right nowrap {{ entry.kind }}">{{ '+' if entry.kind == 'income' else '−' }}{{ entry.amount_minor | money }}</td></tr>
+{% else %}<tr><td colspan="4" class="muted">No transactions this month.</td></tr>{% endfor %}
+</tbody></table></div></section>
+<div class="pagination">{% if page > 1 %}<a href="{{ url_for('views.dashboard', slug=profile.slug, tab=tab, month=month, page=page-1) }}">Previous</a>{% endif %}<span>Page {{ page }}</span>{% if more %}<a href="{{ url_for('views.dashboard', slug=profile.slug, tab=tab, month=month, page=page+1) }}">Next</a>{% endif %}</div>
+{% if movements %}<section class="panel padded"><h2>Wallet movements</h2>{% for move in movements %}<div class="history-row"><span>{{ move.description }}<small>{{ move.date }}{% if move.details %} · {{ move.details }}{% endif %}</small></span><strong>{{ move.amount_minor | money }}</strong></div>{% endfor %}</section>{% endif %}
+{% elif tab == 'expected' %}
+<div class="section-title"><div><h2>Expected earnings</h2><p class="muted">{{ expected_total | money }} pending</p></div><a class="button primary" href="{{ url_for('views.new', slug=profile.slug, action='expected') }}">{{ icon('plus', 17) }} Add expected income</a></div>
+<div class="goal-grid">{% for entry in expected %}<article class="panel padded"><p class="eyebrow">EXPECTED {{ entry.date }}</p><h3>{{ entry.description }}</h3><p class="wallet-amount">{{ entry.amount_minor | money }}</p><p class="muted small">{{ wallet_map[entry.wallet_id | string].name }}</p><div class="button-row"><a class="button primary small" href="{{ url_for('views.entry_form', slug=profile.slug, resource=entry._id, action='receive') }}">Mark received</a><a class="text-link" href="{{ url_for('views.entry_form', slug=profile.slug, resource=entry._id, action='entry-edit') }}">Edit</a></div></article>{% else %}<p class="muted">No expected earnings.</p>{% endfor %}</div>
+{% elif tab == 'loans' %}
+<div class="section-title"><div><h2>Borrowing</h2></div><a class="button primary" href="{{ url_for('views.loan_form', slug=profile.slug) }}">New loan</a></div>
+<div class="goal-grid">{% for loan in loans %}<article class="panel padded"><p class="eyebrow">{{ names.get(loan.lender, 'Contact') }} → {{ names.get(loan.borrower, 'Contact') }}</p><h3>{{ loan.purpose }}</h3><p class="wallet-amount">{{ loan.outstanding_minor | money }} <small>outstanding</small></p><p class="small muted">Borrowed {{ loan.amount_minor | money }} · {{ loan.date }}{% if loan.due_date %} · Due {{ loan.due_date }}{% endif %}</p>{% if loan.details %}<p class="details-copy">{{ loan.details }}</p>{% endif %}
+{% if loan.outstanding_minor %}<a class="button small primary" href="{{ url_for('views.repay_form', slug=profile.slug, resource=loan._id) }}">Record repayment</a>{% else %}<span class="pill">Repaid</span>{% endif %}
+<details class="allocation-details"><summary>Repayment history</summary>{% for payment in loan.repayments %}<p class="small">{{ payment.date }} · {{ payment.amount_minor | money }}</p>{% else %}<p class="small muted">No repayments yet.</p>{% endfor %}</details>
+</article>{% else %}<p class="muted">No loans.</p>{% endfor %}</div>
+{% elif tab == 'details' %}
+<section class="panel padded notes-panel"><h2>Details</h2><form class="stack" method="post" action="{{ url_for('views.details', slug=profile.slug) }}">{{ token() }}<label>Notes<textarea name="details" rows="10" maxlength="4000">{{ details }}</textarea></label><div><button class="button primary">Save details</button></div></form></section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "ui.html" import cash_cards with context %}
+{% block title %}All accounts{% endblock %}
+{% block content %}
+<header class="page-head"><div><h1>All accounts</h1></div></header>
+{{ cash_cards(cash) }}
+<div class="goal-grid">{% for item in profiles %}<article class="panel padded"><p class="eyebrow">{{ item.name | upper }}</p><h2>{{ snapshots[item.slug].available | money }}</h2><p class="muted">Available · {{ snapshots[item.slug].reserved | money }} reserved</p><a class="button small outline" href="{{ url_for('views.dashboard', slug=item.slug) }}">Open {{ item.name }}</a></article>{% endfor %}</div>
+<section class="panel monthly-panel">
+<div class="section-title"><h2>{{ month_name }}</h2><form method="get" class="inline-form"><input type="month" name="month" value="{{ month }}" aria-label="Report month" required><button class="button small outline">Go</button></form></div>
+<div class="monthly-grid"><div><span class="muted small">Income</span><strong>{{ summary.income | money }}</strong></div><div><span class="muted small">Spending</span><strong>{{ summary.expense | money }}</strong></div><div><span class="muted small">Income less spending</span><strong>{{ summary.net | money }}</strong></div></div>
+</section>
+{% endblock %}

@@ -1,0 +1,57 @@
+{% from "ui.html" import icon, token with context %}
+{% set current_profile = profile | default(none) %}
+{% set joined_only = config.ACCOUNT_MODE == 'joined' %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="{{ '#94445f' if current_profile and current_profile.color == 'pink' else '#234f82' if current_profile and current_profile.color == 'blue' else '#245742' }}">
+  <title>{% block title %}Potata Ledger{% endblock %} · Potata Ledger</title>
+  <link rel="icon" href="{{ url_for('static', filename='assets/mark.svg') }}">
+  <script src="{{ url_for('static', filename='assets/appearance.js') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='assets/ledger.css') }}">
+  <script src="{{ url_for('static', filename='assets/ledger.js') }}" defer></script>
+</head>
+<body class="theme-{{ current_profile.color if current_profile else 'green' }} {{ 'with-sidebar' if g.person and not joined_only else '' }}">
+<a class="skip-link" href="#main">Skip to content</a>
+{% if g.person and not joined_only %}
+<aside class="sidebar">
+  <a class="brand" href="{{ url_for('home') }}"><span class="brand-mark">{{ icon('logo', 23) }}</span>Potata <strong>Ledger</strong></a>
+  <nav class="account-navigation" aria-label="Choose account">
+    {% for slug, item in accounts.items() %}
+    <a class="account-link account-{{ item.color }}" href="{{ url_for('views.dashboard', slug=slug) }}" {% if current_profile and current_profile.slug == slug and request.endpoint != 'views.combined' %}aria-current="page"{% endif %}>
+      <span class="account-avatar">{{ item.initial }}</span><span>{{ item.name }}</span>{{ icon('right', 15) }}
+    </a>
+    {% endfor %}
+  </nav>
+  <a class="combined-link" href="{{ url_for('views.combined') }}">{{ icon('combined', 18) }} All accounts</a>
+</aside>
+{% endif %}
+<div class="workspace">
+  <header class="topbar">
+    <a href="{{ url_for('home') }}" class="topbar-brand">Potata Ledger</a>
+    <div class="topbar-person">
+      <button class="icon-button appearance-toggle" type="button" aria-label="Toggle dark mode" aria-pressed="false" title="Dark mode">
+        <span class="moon-icon">{{ icon('moon', 18) }}</span>
+        <span class="sun-icon">{{ icon('sun', 18) }}</span>
+      </button>
+      {% if g.person %}
+      <span>{{ g.person.name }}</span>
+      <form method="post" action="{{ url_for('logout') }}">
+        {{ token() }}
+        <button class="icon-button" type="submit" aria-label="Sign out">{{ icon('logout', 17) }}</button>
+      </form>
+      {% endif %}
+    </div>
+  </header>
+  <main class="main {{ 'login-main' if not g.person }}" id="main">
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+    <div class="notice {{ 'error' if category == 'error' }}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</div>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+</body>
+</html>

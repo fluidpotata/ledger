@@ -1,0 +1,9 @@
+.env
+.env.*
+.venv/
+.vercel/
+__pycache__/
+*.py[cod]
+compose.yaml
+setup_secrets.py
+tests/
